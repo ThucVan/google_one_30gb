@@ -930,7 +930,7 @@ def price_amounts_micros(text):
         raw = match.group(1).replace(",", "").replace(".", "")
         if raw.isdigit():
             amounts.add(int(raw) * 1000000)
-    for match in re.finditer(r"([0-9][0-9.,]*)\s*(?:₫|VND)\b", text, flags=re.IGNORECASE):
+    for match in re.finditer(r"([0-9][0-9.,]*)\s*(?:₫|VND\b)", text, flags=re.IGNORECASE):
         raw = match.group(1).replace(",", "").replace(".", "")
         if raw.isdigit():
             amounts.add(int(raw) * 1000000)

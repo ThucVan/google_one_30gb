@@ -219,11 +219,11 @@ class PlanATests(unittest.TestCase):
 
     def test_strip_base_recovers_from_empty_local_state_when_play_has_combined_order(self):
         bridge = FakeBridge(self.offers)
-        bridge.current_account = "thucvan025@gmail.com"
+        bridge.current_account = "user@example.com"
         existing = purchase([BASE, ULTRA], "live-p1", 200)
-        existing["account"] = "thucvan025@gmail.com"
+        existing["account"] = "user@example.com"
         upgraded = purchase([ULTRA], "live-p2", 300)
-        upgraded["account"] = "thucvan025@gmail.com"
+        upgraded["account"] = "user@example.com"
 
         def verify():
             return [upgraded] if bridge.stages else [existing]
@@ -240,7 +240,7 @@ class PlanATests(unittest.TestCase):
             saved = store.load()
             self.assertEqual(saved["last_stage"], mu.STAGE_STRIP_BASE)
             self.assertEqual(saved["latest_token"], "live-p2")
-            self.assertEqual(saved["account"], "thucvan025@gmail.com")
+            self.assertEqual(saved["account"], "user@example.com")
 
     def test_refresh_stage_token_uses_latest_purchase_for_current_account(self):
         refresh = getattr(mu, "refresh_stage_token", None)
