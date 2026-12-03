@@ -1,99 +1,99 @@
-# Plan A macOS 版
+# Plan A phiên bản macOS
 
-支持 Apple Silicon 和 Intel Mac。主程序只拉起并监听收银台，**不会自动点击订阅**；菜单保持常驻，换号会自动识别。
+Hỗ trợ cả Apple Silicon và Intel Mac. Chương trình chính chỉ mở và theo dõi màn hình thanh toán, **không tự động bấm đăng ký**; menu giữ trạng thái thường trực và tự động nhận diện khi đổi tài khoản.
 
-## 1. 准备 Python 和 ADB
+## 1. Chuẩn bị Python và ADB
 
-建议 Python 3.10–3.12。使用 Homebrew 可执行：
+Khuyên dùng Python 3.10–3.12. Nếu dùng Homebrew, chạy:
 
 ```bash
 brew install python@3.12
 brew install --cask android-platform-tools
 ```
 
-确认安装：
+Kiểm tra cài đặt:
 
 ```bash
 python3 --version
 adb version
 ```
 
-程序也会自动查找这些常见位置：
+Chương trình cũng tự động tìm ADB ở các vị trí phổ biến sau:
 
 - `~/Library/Android/sdk/platform-tools/adb`
 - `/opt/homebrew/bin/adb`
 - `/usr/local/bin/adb`
 - `/usr/bin/adb`
 
-如 ADB 在其他位置，启动前指定：
+Nếu ADB nằm ở thư mục khác, hãy chỉ định trước khi chạy:
 
 ```bash
-export ADB_PATH="/你的路径/adb"
+export ADB_PATH="/duong-dan-cua-ban/adb"
 ```
 
-## 2. 准备 Android 设备
+## 2. Chuẩn bị thiết bị Android
 
-需要一台已 root 的 Android 手机或模拟器，并开启 ADB 调试。设备需安装 Google Play 和 Google One，登录目标账号并配置付款方式。
+Cần một điện thoại hoặc giả lập Android đã bật quyền root và bật gỡ lỗi ADB. Thiết bị cần cài sẵn Google Play và Google One, đăng nhập tài khoản mục tiêu và thêm phương thức thanh toán.
 
-USB 连接后检查：
+Sau khi cắm cáp USB, kiểm tra:
 
 ```bash
 adb devices
 ```
 
-网络 ADB 可先执行：
+Nếu dùng ADB qua mạng, kết nối trước bằng:
 
 ```bash
-adb connect 设备IP:端口
+adb connect IP_thiet_bi:cong
 ```
 
-Mac 版不依赖 Windows 的 MuMu 路径；USB 或网络 ADB 均可。
+Phiên bản Mac không phụ thuộc đường dẫn MuMu của Windows; dùng ADB qua USB hoặc mạng đều được.
 
-## 3. 启动
+## 3. Khởi chạy
 
-解压后进入项目目录，执行：
+Sau khi giải nén, vào thư mục dự án và chạy:
 
 ```bash
 chmod +x PlanA_mac.command
 ./PlanA_mac.command
 ```
 
-也可以在 Finder 中双击 `PlanA_mac.command`。首次运行会自动：
+Bạn cũng có thể nhấp đúp `PlanA_mac.command` trong Finder. Lần chạy đầu tiên sẽ tự động:
 
-1. 在项目内创建 `.venv`，不影响系统 Python。
-2. 安装 `requirements.txt` 中的 Frida 依赖。
-3. 启动常驻中文菜单。
+1. Tạo môi trường ảo `.venv` ngay trong dự án, không ảnh hưởng Python hệ thống.
+2. Cài đặt thư viện Frida theo `requirements.txt`.
+3. Mở menu thường trực tiếng Việt.
 
-首次注入时还需要联网下载与电脑 Frida 版本一致的 Android frida-server。
+Ở lần tiêm Frida đầu tiên, cần có kết nối mạng để tải `frida-server` cho Android khớp phiên bản Frida trên máy tính.
 
-## 4. 使用
+## 4. Cách sử dụng
 
-- 菜单自动读取当前 Google 邮箱并匹配账号存档。
-- 等待选择时会监听换号，执行命令前会再次确认账号。
-- 每个阶段先监听并核对收银台，再提示你手动点击「订阅」。
-- 已完成的订单会直接识别，不要求重复点击。
-- 操作完成或失败后自动返回菜单，按 `0` 退出。
+- Menu tự đọc email Google hiện tại và khớp bản lưu tài khoản.
+- Khi chờ chọn, chương trình theo dõi đổi tài khoản và xác nhận lại một lần nữa trước khi thực thi.
+- Mỗi bước sẽ theo dõi và đối chiếu màn hình thanh toán trước khi nhắc bạn bấm thủ công «Đăng ký».
+- Đơn hàng đã hoàn tất sẽ được nhận diện trực tiếp, không yêu cầu bấm lại.
+- Sau khi hoàn tất hoặc gặp lỗi sẽ tự động quay lại menu; nhấn `0` để thoát.
 
-账号别名、购买令牌和订单缓存会在本机 `multiline-ultra-report/` 中重新生成。分享项目时请勿发送该目录。
+Bí danh tài khoản, mã mua hàng và bộ nhớ đệm đơn hàng sẽ được tạo lại trong thư mục cục bộ `multiline-ultra-report/`. Không gửi kèm thư mục này khi chia sẻ dự án.
 
-## 5. 绑卡辅助填写
+## 5. Hỗ trợ điền thẻ
 
-Mac 版同样支持菜单 `6`。先手动打开添加卡页面，脚本只辅助填写卡号、有效期和 CVV，不保存、不提交，也不会把卡片写入项目或日志。
+Bản Mac cũng hỗ trợ tùy chọn `6` trong menu. Hãy mở sẵn trang thêm thẻ trên thiết bị; script chỉ hỗ trợ điền số thẻ, ngày hết hạn và CVV, không lưu, không tự bấm gửi và không ghi thông tin thẻ vào dự án hay nhật ký.
 
-## 6. 常见问题
+## 6. Sự cố thường gặp
 
-**提示找不到 Python**：安装 Python 3，或设置 `PYTHON_BIN=/完整路径/python3`。
+**Báo không tìm thấy Python**: Cài Python 3, hoặc đặt `PYTHON_BIN=/duong-dan-day-du/python3`.
 
-**提示找不到 adb**：安装 Android Platform Tools，或设置 `ADB_PATH`。
+**Báo không tìm thấy adb**: Cài Android Platform Tools, hoặc đặt `ADB_PATH`.
 
-**提示没有设备/root**：检查 `adb devices`、USB 调试授权和设备 root 状态。
+**Báo không có thiết bị / không có root**: Kiểm tra `adb devices`, cấp quyền gỡ lỗi USB và trạng thái root của thiết bị.
 
-**双击无法启动**：改为在终端执行 `./PlanA_mac.command`，可直接查看错误输出。
+**Nhấp đúp không mở được**: Chạy trực tiếp `./PlanA_mac.command` trong Terminal để xem thông báo lỗi chi tiết.
 
-## 7. 离线自检
+## 7. Tự kiểm tra ngoại tuyến
 
 ```bash
 python3 -m unittest discover -s tests -v
-python3 -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py
+python3 -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py setup_env.py
 bash -n PlanA_mac.command
 ```

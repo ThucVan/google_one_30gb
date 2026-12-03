@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Google Play 绑卡页面辅助填写：只填表，不保存、不提交、不持久化卡片。"""
+"""Hỗ trợ điền biểu mẫu thêm thẻ trên Google Play: chỉ điền ô nhập, không lưu, không tự bấm gửi, không lưu thẻ xuống đĩa."""
 
 import getpass
 import re
@@ -27,25 +27,25 @@ def luhn_valid(digits):
 def normalize_card_number(value):
     digits = re.sub(r"[\s-]", "", value)
     if not re.fullmatch(r"\d{12,19}", digits) or not luhn_valid(digits):
-        raise ValueError("卡号格式或校验位不正确")
+        raise ValueError("Định dạng số thẻ hoặc mã kiểm tra Luhn không hợp lệ")
     return digits
 
 
 def normalize_expiry(value):
     digits = re.sub(r"\D", "", value)
     if not re.fullmatch(r"(?:0[1-9]|1[0-2])(?:\d{2}|\d{4})", digits):
-        raise ValueError("有效期格式应为 MM/YY")
+        raise ValueError("Ngày hết hạn phải theo định dạng MM/YY")
     month = int(digits[:2])
     year = 2000 + int(digits[2:]) if len(digits) == 4 else int(digits[2:])
     now = datetime.now()
     if (year, month) < (now.year, now.month):
-        raise ValueError("卡片有效期已过")
+        raise ValueError("Thẻ đã hết hạn")
     return "%02d%02d" % (month, year % 100)
 
 
 def normalize_cvv(value):
     if not re.fullmatch(r"\d{3,4}", value):
-        raise ValueError("CVV 应为 3–4 位数字")
+        raise ValueError("CVV phải gồm 3–4 chữ số")
     return value
 
 
@@ -58,7 +58,7 @@ def _bounds(node):
 
 
 def form_fields(root):
-    """返回页面前三个可输入字段：卡号、有效期、CVV。"""
+    """Trả về 3 ô nhập liệu đầu tiên trên trang: số thẻ, ngày hết hạn, CVV."""
     nodes = []
     for node in root.iter("node"):
         if "EditText" not in node.attrib.get("class", ""):
@@ -70,7 +70,7 @@ def form_fields(root):
             nodes.append((bounds, node))
     nodes.sort(key=lambda item: item[0])
     if len(nodes) < 3:
-        raise ValueError("未识别到卡号、有效期和 CVV 字段；请先手动打开添加卡页面")
+        raise ValueError("Không nhận diện được các ô số thẻ, ngày hết hạn và CVV; vui lòng mở sẵn trang thêm thẻ")
     return [node for _, node in nodes[:3]]
 
 
@@ -80,7 +80,7 @@ def _tap(node):
 
 
 def fill_card_form(fields, card_number, expiry, cvv):
-    """只使用输入与 Tab 导航，不查找或点击任何保存按钮。"""
+    """Chỉ nhập liệu và chuyển ô bằng phím Tab, tuyệt đối không tìm hay bấm nút lưu."""
     _tap(fields[0])
     device.sh("shell", "input text " + card_number)
     device.sh("shell", "input keyevent 61")
@@ -96,18 +96,18 @@ def main():
     card_number = expiry = cvv = ""
     try:
         fields = form_fields(device._ui_root())
-        print("已识别添加卡表单。输入不会在终端回显，也不会写入文件。")
-        card_number = normalize_card_number(getpass.getpass("卡号："))
-        expiry = normalize_expiry(getpass.getpass("有效期 MM/YY："))
-        cvv = normalize_cvv(getpass.getpass("CVV："))
+        print("Đã nhận diện biểu mẫu thêm thẻ. Dữ liệu nhập sẽ bị ẩn trên màn hình và không ghi vào tệp.")
+        card_number = normalize_card_number(getpass.getpass("Số thẻ: "))
+        expiry = normalize_expiry(getpass.getpass("Ngày hết hạn (MM/YY): "))
+        cvv = normalize_cvv(getpass.getpass("CVV: "))
         fill_card_form(fields, card_number, expiry, cvv)
-        print("已填写卡号、有效期和 CVV。请核对账单地址及其他字段，并手动点击「保存卡」。")
+        print("Đã điền số thẻ, ngày hết hạn và CVV. Vui lòng kiểm tra địa chỉ thanh toán và bấm thủ công «Lưu thẻ».")
         return 0
     except (ValueError, RuntimeError) as exc:
-        print("错误：%s" % exc)
+        print("Lỗi: %s" % exc)
         return 1
     except (EOFError, KeyboardInterrupt):
-        print("\n已取消，未点击保存。")
+        print("\nĐã hủy, không bấm lưu.")
         return 130
     finally:
         card_number = expiry = cvv = ""

@@ -1,4 +1,4 @@
-"""Plan A 所需的 adb、root、Frida 和 Google One 环境函数。"""
+"""Các hàm môi trường adb, root, Frida và Google One cần cho Plan A."""
 
 import os
 import re
@@ -15,13 +15,28 @@ ADB = None
 SERIAL = None
 FRIDA_PROCESS = None
 
+_BASE_DIR = Path(__file__).resolve().parent
+_LOCAL_APP_DATA = os.environ.get("LOCALAPPDATA")
+_USER_PLATFORM_TOOLS_ADB = str(
+    (Path(_LOCAL_APP_DATA) if _LOCAL_APP_DATA else Path.home() / ".cache")
+    / "google-one-plan-a"
+    / "platform-tools"
+    / ("adb.exe" if os.name == "nt" else "adb")
+)
+
 ADB_CANDIDATES = [
     os.environ.get("ADB_PATH", ""),
+    str(_BASE_DIR / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")),
+    _USER_PLATFORM_TOOLS_ADB,
     r"C:\Program Files\Netease\MuMuPlayer-12.0\shell\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayerGlobal-12.0\shell\adb.exe",
     r"C:\Program Files\Netease\MuMu\emulator\nemu\vmonitor\bin\adb_server.exe",
     r"C:\Program Files\Netease\MuMu\nx_main\adb.exe",
     r"C:\Program Files (x86)\Netease\MuMuPlayer-12.0\shell\adb.exe",
+    r"D:\Program Files\Netease\MuMu\nx_main\adb.exe",
+    r"D:\Program Files\Netease\MuMu\nx_device\12.0\shell\adb.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"),
+    os.path.expandvars(r"%USERPROFILE%\AppData\Local\Android\Sdk\platform-tools\adb.exe"),
     "adb.exe", "adb",
     os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"),
     "/opt/homebrew/bin/adb", "/usr/local/bin/adb", "/usr/bin/adb",
@@ -41,7 +56,7 @@ def find_adb():
                 return candidate
             except Exception:
                 continue
-    sys.exit("找不到 adb，请安装 Android platform-tools 并加入 PATH")
+    sys.exit("Không tìm thấy adb; hãy chạy setup-environment.bat (hoặc cài Android platform-tools và thêm vào PATH)")
 
 
 def sh(*args, timeout=60, check=False):
@@ -80,13 +95,13 @@ def pick_device(quiet=False):
             lines = [line for line in output.splitlines()[1:] if "\tdevice" in line]
             if lines:
                 if not quiet:
-                    note("已连接模拟器 127.0.0.1:%s" % port)
+                    note("Đã kết nối giả lập 127.0.0.1:%s" % port)
                 break
     if not lines:
-        sys.exit("没有检测到设备；请启动 MuMu 并开启 ADB 调试")
+        sys.exit("Không phát hiện thiết bị; vui lòng mở MuMu (hoặc cắm USB) và bật gỡ lỗi ADB")
     SERIAL = lines[0].split("\t")[0]
     if not quiet:
-        ok("设备已连接：%s" % SERIAL)
+        ok("Đã kết nối thiết bị: %s" % SERIAL)
 
 
 def current_google_account():
@@ -116,7 +131,7 @@ def ensure_root():
         except Exception:
             uid = ""
     if "uid=0" not in uid:
-        sys.exit("设备没有 root 权限；请在 MuMu 设置中开启 ROOT 并重启")
+        sys.exit("Thiết bị chưa có quyền root; vui lòng bật ROOT trong cài đặt MuMu rồi khởi động lại")
 
 
 def kill_frida_processes():
@@ -139,14 +154,14 @@ def stop_frida_server():
 
 
 def ensure_frida_server(port=27042):
-    """用与主机完全一致的版本，并以常驻 ADB 会话保持服务存活。"""
+    """Dùng phiên bản khớp tuyệt đối với máy tính và giữ dịch vụ chạy bằng phiên ADB thường trực."""
     global FRIDA_PROCESS
     stop_frida_server()
     try:
         import frida
         version = frida.__version__
     except Exception:
-        sys.exit("电脑没装 frida；请先执行 pip install -r requirements.txt")
+        sys.exit("Máy tính chưa cài frida; hãy chạy setup-environment.bat hoặc pip install -r requirements.txt")
     remote = "/data/local/tmp/frida-server-%s" % version
     if not sh("shell", "ls %s 2>/dev/null" % remote):
         abi = sh("shell", "getprop ro.product.cpu.abi") or "arm64-v8a"
@@ -160,7 +175,7 @@ def ensure_frida_server(port=27042):
             "https://github.com/frida/frida/releases/download/%s/"
             "frida-server-%s-android-%s.xz" % (version, version, arch)
         )
-        note("下载 %s" % url)
+        note("Đang tải %s" % url)
         packed = Path(tempfile.gettempdir()) / "plan-a-frida-server.xz"
         raw = Path(tempfile.gettempdir()) / "plan-a-frida-server"
         with urllib.request.urlopen(url, timeout=120) as response, open(packed, "wb") as target:
@@ -177,13 +192,13 @@ def ensure_frida_server(port=27042):
     )
     for _ in range(30):
         if ":%d" % port in sh("shell", "ss -ltnp | grep %d" % port):
-            ok("frida-server %s 已监听 %d" % (version, port))
+            ok("frida-server %s đang lắng nghe tại cổng %d" % (version, port))
             return
         if FRIDA_PROCESS.poll() is not None:
             break
         time.sleep(0.5)
     stop_frida_server()
-    sys.exit("frida-server 启动失败；请查看设备 root 和端口状态")
+    sys.exit("Khởi động frida-server thất bại; vui lòng kiểm tra quyền root và trạng thái cổng trên thiết bị")
 
 
 def ensure_vending():
@@ -195,18 +210,21 @@ def ensure_vending():
         if sh("shell", "pidof %s" % VENDING):
             time.sleep(2)
             return
-    warn("Play 商店未启动；请手动打开 Play 商店后重试")
+    warn("Cửa hàng Google Play chưa khởi chạy; vui lòng mở thủ công rồi thử lại")
 
 
 def ensure_network():
+    if os.environ.get("PLAN_A_KEEP_NETWORK", "").strip().lower() in ("1", "true", "yes"):
+        note("Giữ nguyên cấu hình proxy/mạng trên thiết bị (PLAN_A_KEEP_NETWORK=1)")
+        return
     proxy = sh("shell", "settings get global http_proxy")
     if proxy and proxy not in ("null", ":0"):
         sh("shell", "settings put global http_proxy :0")
-        warn("已清除设备代理（原为 %s）" % proxy)
+        warn("Đã xóa proxy thiết bị (trước đó là %s). Đặt PLAN_A_KEEP_NETWORK=1 nếu muốn giữ nguyên." % proxy)
     for package in ("com.github.metacubex.clash.meta", "com.github.kr328.clash"):
         if sh("shell", "pm list packages | grep -q %s && echo yes" % package):
             sh("shell", "am force-stop %s" % package)
-            warn("已临时关闭 %s" % package)
+            warn("Đã tạm tắt %s. Đặt PLAN_A_KEEP_NETWORK=1 nếu muốn giữ nguyên." % package)
 
 
 def launch_app():

@@ -217,6 +217,31 @@ class PlanATests(unittest.TestCase):
             self.assertEqual(saved["latest_token"], "p2-deferred")
             self.assertEqual(saved["products"], [BASE, ULTRA])
 
+    def test_strip_base_recovers_from_empty_local_state_when_play_has_combined_order(self):
+        bridge = FakeBridge(self.offers)
+        bridge.current_account = "thucvan025@gmail.com"
+        existing = purchase([BASE, ULTRA], "live-p1", 200)
+        existing["account"] = "thucvan025@gmail.com"
+        upgraded = purchase([ULTRA], "live-p2", 300)
+        upgraded["account"] = "thucvan025@gmail.com"
+
+        def verify():
+            return [upgraded] if bridge.stages else [existing]
+
+        bridge.verify = verify
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mu.StateStore(Path(tmp) / "1.json")
+            controller = mu.StageController(
+                bridge, store, confirm=lambda _message, _completed=None: True,
+                verify_retries=1, allow_deferred=True,
+            )
+            controller.run(mu.STAGE_STRIP_BASE)
+            self.assertEqual(bridge.stages, [mu.STAGE_STRIP_BASE])
+            saved = store.load()
+            self.assertEqual(saved["last_stage"], mu.STAGE_STRIP_BASE)
+            self.assertEqual(saved["latest_token"], "live-p2")
+            self.assertEqual(saved["account"], "thucvan025@gmail.com")
+
     def test_refresh_stage_token_uses_latest_purchase_for_current_account(self):
         refresh = getattr(mu, "refresh_stage_token", None)
         self.assertIsNotNone(refresh, "refresh_stage_token must exist")
@@ -299,6 +324,10 @@ class PlanATests(unittest.TestCase):
         self.assertEqual(
             parser("US$2.89/month JP¥420/month"),
             {2890000, 420000000},
+        )
+        self.assertEqual(
+            parser("₫5,519,000/month 5.500.000 ₫"),
+            {5519000000000, 5500000000000},
         )
 
     def test_checkout_validation_accepts_expected_plan_pages(self):
@@ -478,7 +507,7 @@ class PlanATests(unittest.TestCase):
                 patch("builtins.input", return_value="0") as prompt, \
                 patch("sys.stdin.isatty", return_value=False):
             self.assertEqual(pm.main(), 0)
-        prompt.assert_called_once_with("请选择 [0-6]：")
+        prompt.assert_called_once_with("Vui lòng chọn [0-6]: ")
 
     def test_menu_stays_resident_and_reloads_between_operations(self):
         import plan_a_menu as pm
@@ -538,9 +567,9 @@ class PlanATests(unittest.TestCase):
                 patch.object(pm, "load_state_index", return_value=records), \
                 redirect_stdout(output):
             pm.watch_account_changes(Path("."), "old@example.com", StopEvent())
-        self.assertIn("检测到换号", output.getvalue())
+        self.assertIn("Phát hiện đổi tài khoản", output.getvalue())
         self.assertIn("new@example.com", output.getvalue())
-        self.assertIn("别名 12", output.getvalue())
+        self.assertIn("bí danh 12", output.getvalue())
 
     def test_checkout_listener_recognizes_page_without_input_or_click(self):
         class Device:
@@ -581,7 +610,7 @@ class PlanATests(unittest.TestCase):
                     message, Device(), order_completed, timeout=1,
                 ))
         self.assertEqual(calls, [True])
-        self.assertIn("无需再次点击", output.getvalue())
+        self.assertIn("không cần bấm lại", output.getvalue())
 
     def test_checkout_listener_times_out_instead_of_prompting(self):
         class Device:
@@ -593,11 +622,25 @@ class PlanATests(unittest.TestCase):
             with self.assertRaises(mu.StateError):
                 mu.listen_checkout(message, Device(), timeout=0)
 
+    def test_checkout_listener_stops_immediately_on_play_country_mismatch(self):
+        class Device:
+            def ui_text(self):
+                return (
+                    "Something went wrong Your purchase couldn't be completed. "
+                    "Please update your Play account settings so that the selected "
+                    "Play country matches your country of residence. Got it"
+                )
+
+        message = build_message(mu.STAGE_INITIAL, self.offers, mu.StateStore.empty())
+        with self.assertRaises(mu.StateError) as ctx:
+            mu.listen_checkout(message, Device(), timeout=10)
+        self.assertIn("quốc gia", str(ctx.exception))
+
     def test_checkout_instructions_cover_all_plan_a_stages(self):
         expected = {
-            mu.STAGE_INITIAL: ("今日应付", "后续总价"),
-            mu.STAGE_ADD_ULTRA: ("保留 30GB", "替换 Gmail", "生效日期", "后续总价"),
-            mu.STAGE_STRIP_BASE: ("移除 30GB", "只保留 Ultra"),
+            mu.STAGE_INITIAL: ("thanh toán hôm nay", "tổng giá định kỳ"),
+            mu.STAGE_ADD_ULTRA: ("giữ 30GB", "thay thế Gmail", "ngày hiệu lực", "tổng giá định kỳ"),
+            mu.STAGE_STRIP_BASE: ("gỡ 30GB", "chỉ giữ Ultra"),
         }
         for stage, phrases in expected.items():
             with self.subTest(stage=stage):

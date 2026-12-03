@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Plan A：30GB + Gmail Add On → 30GB + AI Ultra → AI Ultra。
+"""Plan A: 30GB + Gmail Add On → 30GB + AI Ultra → AI Ultra.
 
-只构造 Billing 9.1.0 结算参数并拉起 Play 收银台，不自动点击购买。
+Chỉ tạo tham số thanh toán Billing 9.1.0 và mở màn hình thanh toán Google Play, không tự động bấm mua.
 """
 
 import argparse
@@ -33,15 +33,15 @@ DEFAULT_BILLING_MODULE_SOURCE = str(
 
 
 class OfferSelectionError(ValueError):
-    """没有满足当前阶段条件的 Offer。"""
+    """Không có Offer nào đáp ứng điều kiện của giai đoạn hiện tại."""
 
 
 class StateError(RuntimeError):
-    """订单状态或设备流程不满足继续执行的条件。"""
+    """Trạng thái đơn hàng hoặc thiết bị chưa đủ điều kiện để tiếp tục."""
 
 
 class UserAborted(RuntimeError):
-    """用户没有确认收银台结果。"""
+    """Người dùng chưa xác nhận kết quả thanh toán."""
 
 
 def _micros(value):
@@ -52,7 +52,7 @@ def _micros(value):
 
 
 def select_regular_offer(offers, product_id):
-    """选择单阶段普通付费月付 Offer。"""
+    """Chọn Offer trả phí thường theo tháng (1 giai đoạn P1M)."""
     for row in offers:
         if row.get("product") != product_id or not row.get("token"):
             continue
@@ -62,7 +62,7 @@ def select_regular_offer(offers, product_id):
         recurring = phases[0]
         if recurring.get("period") == "P1M" and (_micros(recurring.get("micros")) or 0) > 0:
             return row
-    raise OfferSelectionError("%s 没有单阶段普通付费 P1M Offer" % product_id)
+    raise OfferSelectionError("%s không có Offer trả phí thường 1 giai đoạn P1M" % product_id)
 
 
 def _offer_micros(row):
@@ -70,7 +70,7 @@ def _offer_micros(row):
 
 
 class StateStore:
-    """保存连续换购所需的最新 purchaseToken 和各商品 Offer token。"""
+    """Lưu purchaseToken mới nhất và Offer token của từng gói phục vụ chuyển đổi liên tiếp."""
 
     VERSION = 1
 
@@ -95,7 +95,7 @@ class StateStore:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise StateError("无法读取订单状态：%s" % exc) from exc
+            raise StateError("Không thể đọc trạng thái đơn hàng: %s" % exc) from exc
         valid = (
             isinstance(data, dict)
             and data.get("version") == self.VERSION
@@ -106,7 +106,7 @@ class StateStore:
             and isinstance(data.get("history"), list)
         )
         if not valid:
-            raise StateError("订单状态格式异常；请备份状态文件后从 initial 重新执行")
+            raise StateError("Định dạng tệp trạng thái đơn hàng không hợp lệ; hãy sao lưu tệp rồi chạy lại từ initial")
         return data
 
     def save(self, state):
@@ -118,7 +118,7 @@ class StateStore:
     def record(self, purchase, offer_tokens, stage):
         token = purchase.get("purchaseToken") if purchase else ""
         if not token:
-            raise StateError("缺少最新 purchaseToken，停止后续阶段")
+            raise StateError("Thiếu purchaseToken mới nhất, dừng các bước tiếp theo")
         state = self.load()
         state["latest_token"] = token
         state["account"] = purchase.get("account") or state.get("account", "")
@@ -139,11 +139,11 @@ class StateStore:
 
 
 def build_launch_message(stage, offers, state):
-    """生成固定 Plan A 阶段的 Frida launch 消息。"""
+    """Tạo thông điệp launch cho Frida theo các giai đoạn cố định của Plan A."""
     saved_tokens = state.get("offer_tokens") or {}
     old_token = "" if stage == STAGE_INITIAL else state.get("latest_token") or ""
     if stage != STAGE_INITIAL and not old_token:
-        raise StateError("没有上一阶段的 purchaseToken；请先完成前一阶段")
+        raise StateError("Chưa có purchaseToken của bước trước; vui lòng hoàn thành bước trước đó")
 
     if stage == STAGE_INITIAL:
         items = [
@@ -153,7 +153,7 @@ def build_launch_message(stage, offers, state):
     elif stage == STAGE_ADD_ULTRA:
         base_token = saved_tokens.get(BASE_SKU)
         if not base_token:
-            raise StateError("缺少 30GB 原始 Offer token；请从 initial 重新执行")
+            raise StateError("Thiếu Offer token gốc của gói 30GB; vui lòng chạy lại từ initial")
         items = [
             {"product": BASE_SKU, "offerToken": base_token, "keep": True},
             {
@@ -165,11 +165,11 @@ def build_launch_message(stage, offers, state):
             },
         ]
     elif stage == STAGE_STRIP_BASE:
-        # 与 g1_planA/fix_ultra.py 一致：Ultra 自身 KEEP_EXISTING，不能带 offerToken。
-        # 30GB 不在新列表且未保留，因此由 Play 标记为移除。
+        # Đồng nhất với g1_planA/fix_ultra.py: Ultra dùng KEEP_EXISTING, không truyền offerToken.
+        # Gói 30GB không nằm trong danh sách mới và không giữ lại nên Google Play sẽ đánh dấu gỡ bỏ.
         items = [{"product": ULTRA_SKU, "offerToken": "", "keep": True}]
     else:
-        raise ValueError("不支持的下单阶段：%s" % stage)
+        raise ValueError("Giai đoạn không được hỗ trợ: %s" % stage)
 
     message = {
         "action": "launch",
@@ -189,7 +189,7 @@ def build_launch_message(stage, offers, state):
             + _offer_micros(select_regular_offer(offers, ULTRA_SKU))
         )
     elif stage == STAGE_STRIP_BASE:
-        # 第三步只使用 item 级 KEEP_EXISTING，不设置全局 replacementMode。
+        # Bước 3 chỉ dùng KEEP_EXISTING cấp item, không đặt replacementMode toàn cục.
         message["expectedUltraMicros"] = _offer_micros(select_regular_offer(offers, ULTRA_SKU))
         message["expectedCombinedMicros"] = (
             _offer_micros(select_regular_offer(offers, BASE_SKU))
@@ -198,7 +198,7 @@ def build_launch_message(stage, offers, state):
     return message
 
 
-FRIDA_JS = r'''// Plan A：Billing 9.1.0 Item 级替换，不自动确认购买。
+FRIDA_JS = r'''// Plan A: Thay thế cấp Item trên Billing 9.1.0, không tự động xác nhận mua.
 var dexLoader = null, ctxRef = null, clientRef = null;
 var pdMap = {}, replacementParamsClass = null, billingReady = false, pending = [];
 var reconnectTimer = null;
@@ -290,21 +290,21 @@ function queryProducts(products) {
 function launch(message) {
   S({ev: "launch_stage", detail: "begin"});
   L(dexLoader);
-  if (!replacementParamsClass) throw new Error("Plan A 需要 Billing 9.1.0 Item 级替换 API");
+  if (!replacementParamsClass) throw new Error("Plan A yêu cầu API thay thế cấp Item của Billing 9.1.0");
   var PDP = Java.use("com.android.billingclient.api.BillingFlowParams$ProductDetailsParams");
   var BFP = Java.use("com.android.billingclient.api.BillingFlowParams");
   var list = Java.use("java.util.ArrayList").$new();
   for (var i = 0; i < message.items.length; i++) {
     var item = message.items[i];
     var pd = pdMap[item.product];
-    if (!pd) throw new Error("ProductDetails 未加载：" + item.product);
+    if (!pd) throw new Error("Chưa tải được ProductDetails: " + item.product);
     var builder = PDP.newBuilder().setProductDetails(pd);
     if (item.keep) {
       var kept = replacementParamsClass.newBuilder()
         .setOldProductId(item.product).setReplacementMode(KEEP_EXISTING).build();
       builder = builder.setSubscriptionProductReplacementParams(kept);
     } else {
-      if (!item.offerToken) throw new Error("缺少 offerToken：" + item.product);
+      if (!item.offerToken) throw new Error("Thiếu offerToken: " + item.product);
       builder = builder.setOfferToken(item.offerToken);
       if (item.replaceFrom) {
         var replacement = replacementParamsClass.newBuilder()
@@ -324,7 +324,7 @@ function launch(message) {
   S({ev: "launch_stage", detail: "params_built", items: message.items.length});
   var params = flow.build();
   var activity = getActivity();
-  if (!activity) { S({ev: "error", where: "launch", message: "没有可用 Activity"}); return; }
+  if (!activity) { S({ev: "error", where: "launch", message: "Không có Activity khả dụng"}); return; }
   L(null);
   var Handler = Java.use("android.os.Handler"), Looper = Java.use("android.os.Looper");
   var Runnable = Java.use("java.lang.Runnable");
@@ -433,7 +433,7 @@ function boot() {
               return;
             }
             if (!replacementParamsClass) {
-              S({ev: "error", where: "billingSetup", message: "未找到 Billing 9.1.0 Item 级替换 API"});
+              S({ev: "error", where: "billingSetup", message: "Không tìm thấy API thay thế cấp Item của Billing 9.1.0"});
               return;
             }
             billingReady = true;
@@ -514,7 +514,7 @@ def select_stage_purchase(purchases, expected_products, previous_tokens=()):
 
 
 def select_deferred_strip_purchase(purchases, previous_token, previous_tokens=()):
-    """人工确认后，接受仅 Ultra 新订单或当前周期仍为组合方案的延期变更。"""
+    """Sau khi xác nhận thủ công, chấp nhận đơn hàng mới chỉ có Ultra hoặc thay đổi trì hoãn vẫn giữ gói kết hợp trong chu kỳ hiện tại."""
     excluded = {previous_tokens} if isinstance(previous_tokens, str) else set(previous_tokens)
     excluded.add(previous_token)
     immediate = select_stage_purchase(purchases, {ULTRA_SKU}, excluded)
@@ -566,7 +566,7 @@ def library_row_to_purchase(raw, account=""):
 
 
 def query_library_purchases(device):
-    """直接读取 Play library.db，避开 Frida Purchase 回调的类加载/超时问题。"""
+    """Đọc trực tiếp cơ sở dữ liệu Play library.db để tránh lỗi nạp lớp / hết thời gian chờ của callback Frida Purchase."""
     remote = "/data/local/tmp/plan_a_library_live.db"
     local = Path("multiline-ultra-report/library-live.db")
     local.parent.mkdir(parents=True, exist_ok=True)
@@ -609,14 +609,14 @@ def validate_stage_state(stage, state):
     previous_stage, expected_products = prerequisites[stage]
     if state.get("last_stage") != previous_stage or set(state.get("products") or []) != expected_products:
         raise StateError(
-            "状态与 %s 不匹配；请先完成 %s 并回查商品 %s" % (
+            "Trạng thái không khớp với %s; vui lòng hoàn thành %s trước và đối chiếu gói %s" % (
                 stage, previous_stage, sorted(expected_products),
             )
         )
 
 
 def select_completed_stage_purchase(stage, state, purchases, current_account=""):
-    """识别本地漏记、但订单库已完成的阶段，避免恢复时重复拉起收银台。"""
+    """Nhận diện giai đoạn đã hoàn tất trong cơ sở dữ liệu đơn hàng nhưng chưa kịp ghi cục bộ để tránh mở lại màn hình thanh toán."""
     expected_by_stage = {
         STAGE_INITIAL: {BASE_SKU, GMAIL_SKU},
         STAGE_ADD_ULTRA: {BASE_SKU, ULTRA_SKU},
@@ -649,7 +649,7 @@ def select_completed_stage_purchase(stage, state, purchases, current_account="")
 
 
 def refresh_stage_token(stage, state, purchases, current_account=""):
-    """换购前用订单库里的最新同账号 token 覆盖本地陈旧状态。"""
+    """Trước khi đổi gói, cập nhật trạng thái cục bộ bằng token mới nhất cùng tài khoản từ cơ sở dữ liệu đơn hàng."""
     if stage not in (STAGE_ADD_ULTRA, STAGE_STRIP_BASE):
         return state
     required = {BASE_SKU, GMAIL_SKU} if stage == STAGE_ADD_ULTRA else {BASE_SKU, ULTRA_SKU}
@@ -663,7 +663,7 @@ def refresh_stage_token(stage, state, purchases, current_account=""):
         if set(row.get("products") or []) == required:
             candidates.append(row)
     if not candidates:
-        raise StateError("当前 Play 订单中没有可换购的有效 token；请检查账号或刷新缓存")
+        raise StateError("Không tìm thấy token hợp lệ để chuyển đổi trong đơn hàng Google Play hiện tại; hãy kiểm tra tài khoản hoặc làm mới bộ nhớ đệm")
     latest = max(candidates, key=lambda row: int(row.get("purchaseTime") or 0))
     state["latest_token"] = latest["purchaseToken"]
     state["products"] = list(latest.get("products") or [])
@@ -687,12 +687,10 @@ class StageController:
         state_account = state.get("account") or ""
         if current_account and state_account and current_account.lower() != state_account.lower():
             raise StateError(
-                "状态文件属于 %s，当前账号是 %s；请使用对应账号的 --state 文件" % (
+                "Tệp trạng thái thuộc về %s, tài khoản hiện tại là %s; vui lòng dùng tệp --state tương ứng" % (
                     state_account, current_account,
                 )
             )
-        validate_stage_state(stage, state)
-
         def verified_purchases():
             rows = self.bridge.verify()
             if not current_account:
@@ -702,15 +700,39 @@ class StageController:
                 if (row.get("account") or "").lower() == current_account.lower()
             ]
 
-        purchases = verified_purchases()
+        purchases = None
+        if stage == STAGE_STRIP_BASE and not state.get("last_stage"):
+            purchases = verified_purchases()
+            active_combined = [
+                row for row in purchases
+                if row.get("purchaseState", 1) == 1
+                and set(row.get("products") or []) == {BASE_SKU, ULTRA_SKU}
+                and row.get("purchaseToken")
+            ]
+            if active_combined:
+                latest = max(active_combined, key=lambda row: int(row.get("purchaseTime") or 0))
+                state["last_stage"] = STAGE_ADD_ULTRA
+                state["latest_token"] = latest["purchaseToken"]
+                state["products"] = list(latest.get("products") or [])
+                state["account"] = latest.get("account") or state.get("account") or current_account
+                print(
+                    "Đã phát hiện gói Bước 2 (30GB + AI Ultra) đang hoạt động trên Google Play; "
+                    "tự động khôi phục trạng thái để chạy tiếp Bước 3.",
+                    flush=True,
+                )
+
+        validate_stage_state(stage, state)
+
+        if purchases is None:
+            purchases = verified_purchases()
         completed = select_completed_stage_purchase(stage, state, purchases, current_account)
         offers = self.bridge.query(products_for_query(stage))
         if completed:
-            # 本地状态落后于订单库时只补齐记录，绝不再次拉起或点击收银台。
+            # Khi trạng thái cục bộ chậm hơn cơ sở dữ liệu đơn hàng, chỉ bổ sung bản ghi, tuyệt đối không mở lại màn hình thanh toán.
             message = build_launch_message(stage, offers, state)
             offer_tokens = {row["product"]: row["offerToken"] for row in message["items"]}
             self.store.record(completed, offer_tokens, stage)
-            print("已回查到 %s 的完成订单，仅补齐状态，不重复拉起收银台。" % stage, flush=True)
+            print("Đã tìm thấy đơn hàng hoàn tất cho %s; chỉ cập nhật trạng thái, không mở lại màn hình thanh toán." % stage, flush=True)
             return completed
 
         state = refresh_stage_token(stage, state, purchases, current_account)
@@ -719,7 +741,7 @@ class StageController:
         previous_tokens.add(message["oldToken"])
         launched = self.bridge.launch(message)
         if launched.get("code") != 0:
-            raise StateError("拉起收银台失败：%s" % launched.get("message", launched))
+            raise StateError("Mở màn hình thanh toán thất bại: %s" % launched.get("message", launched))
         def find_stage_purchase():
             rows = verified_purchases()
             if stage == STAGE_STRIP_BASE and self.allow_deferred:
@@ -731,7 +753,7 @@ class StageController:
             )
 
         if not self.confirm(message, find_stage_purchase):
-            raise UserAborted("未确认购买，流程停止")
+            raise UserAborted("Chưa xác nhận mua hàng, dừng quy trình")
 
         purchase = None
         for attempt in range(self.verify_retries):
@@ -739,12 +761,12 @@ class StageController:
             if purchase or attempt + 1 >= self.verify_retries:
                 break
             if attempt % 10 == 0:
-                print("等待 Play 订单入库… %d/%d" % (
+                print("Đang chờ đơn hàng Google Play đồng bộ… %d/%d" % (
                     attempt + 1, self.verify_retries,
                 ), flush=True)
             time.sleep(self.retry_delay)
         if not can_advance(launched, purchase):
-            raise StateError("没有回查到本阶段商品完全匹配的新订单；不继续下一阶段")
+            raise StateError("Không đối chiếu được đơn hàng mới khớp hoàn toàn với gói của bước này; không chuyển sang bước tiếp theo")
 
         offer_tokens = {row["product"]: row["offerToken"] for row in message["items"]}
         self.store.record(purchase, offer_tokens, stage)
@@ -755,12 +777,12 @@ class StageController:
 
 
 def ensure_billing_module(device_module, remote_path, local_source):
-    """Billing 9.1.0 必须从明确的本地 APK 推送，禁止回退旧版。"""
+    """Billing 9.1.0 bắt buộc đẩy từ tệp APK cục bộ chỉ định rõ, không lùi về bản cũ."""
     if not local_source:
-        raise StateError("必须提供 Billing 9.1.0 本地 APK")
+        raise StateError("Bắt buộc phải cung cấp tệp APK cục bộ của Billing 9.1.0")
     source = Path(local_source)
     if not source.is_file():
-        raise StateError("Billing 模块本地文件不存在：%s" % source)
+        raise StateError("Không tồn tại tệp mô-đun Billing cục bộ: %s" % source)
     device_module.sh("push", str(source), remote_path, timeout=120, check=True)
 
 
@@ -791,7 +813,7 @@ class FridaBridge:
         device.ensure_vending()
         pid = device.launch_app()
         if not pid:
-            raise StateError("Google One 进程启动失败")
+            raise StateError("Khởi chạy tiến trình Google One thất bại")
         try:
             device.ensure_frida_server(self.frida_port)
             ensure_billing_module(device, self.billing_module, self.billing_module_source)
@@ -836,9 +858,9 @@ class FridaBridge:
         if event == "launch_stage":
             print("   [launch] %s" % payload, flush=True)
         elif event == "disconnected":
-            print("   [billing] 连接已断开，等待自动重连…", flush=True)
+            print("   [billing] Đã mất kết nối, đang chờ tự động kết nối lại…", flush=True)
         elif event == "reconnecting":
-            print("   [billing] 正在重新连接…", flush=True)
+            print("   [billing] Đang kết nối lại…", flush=True)
         self.payloads[event] = payload
         if event in self.events:
             self.events[event].set()
@@ -850,10 +872,10 @@ class FridaBridge:
         if event not in self.payloads and "error" not in self.payloads:
             waiter = self.events.setdefault(event, threading.Event())
             if not waiter.wait(self.timeout):
-                raise StateError("等待 Frida 事件超时：%s" % event)
+                raise StateError("Hết thời gian chờ sự kiện Frida: %s" % event)
         if "error" in self.payloads:
             error = self.payloads.pop("error")
-            raise StateError("%s：%s" % (error.get("where", "Frida"), error.get("message", error)))
+            raise StateError("%s: %s" % (error.get("where", "Frida"), error.get("message", error)))
         return self.payloads.get(event) or {}
 
     def query(self, products):
@@ -876,7 +898,7 @@ class FridaBridge:
 
     def verify(self):
         if not self.device:
-            raise StateError("设备连接尚未建立")
+            raise StateError("Kết nối thiết bị chưa được thiết lập")
         return query_library_purchases(self.device)
 
 
@@ -891,7 +913,7 @@ def print_offers(rows):
 
 def print_purchases(rows):
     if not rows:
-        print("没有查询到活跃订阅。")
+        print("Không tìm thấy gói đăng ký đang hoạt động.")
     for row in sorted(rows, key=lambda item: int(item.get("purchaseTime") or 0), reverse=True):
         token = row.get("purchaseToken") or ""
         print("products=%s | token=%s… | time=%s | state=%s" % (
@@ -904,6 +926,14 @@ def price_amounts_micros(text):
     for match in re.finditer(r"(?:US\$|JP¥|¥|€|£|\$)\s*([0-9][0-9,]*(?:\.\d+)?)", text):
         value = Decimal(match.group(1).replace(",", ""))
         amounts.add(int((value * 1000000).to_integral_value()))
+    for match in re.finditer(r"₫\s*([0-9][0-9.,]*)", text):
+        raw = match.group(1).replace(",", "").replace(".", "")
+        if raw.isdigit():
+            amounts.add(int(raw) * 1000000)
+    for match in re.finditer(r"([0-9][0-9.,]*)\s*(?:₫|VND)\b", text, flags=re.IGNORECASE):
+        raw = match.group(1).replace(",", "").replace(".", "")
+        if raw.isdigit():
+            amounts.add(int(raw) * 1000000)
     return amounts
 
 
@@ -919,12 +949,18 @@ def checkout_valid(message, text):
         )
     if stage == STAGE_ADD_ULTRA:
         combined = message.get("expectedCombinedMicros")
+        starts_today = re.search(
+            r"(?:开始日期[：:]\s*今天|Starts\s+today|Starting\s+today|"
+            r"Bắt\s+đầu(?:\s+từ)?\s+hôm\s+nay|Ngày\s+bắt\s+đầu[：:]\s*hôm\s+nay)",
+            text,
+            flags=re.IGNORECASE,
+        )
         return bool(
             "30 GB" in text
             and "Google AI Ultra (30 TB)" in text
             and "Gmail Professional Add On" in text
             and combined in amounts
-            and not (re.search(r"开始日期[：:]\s*今天", text) and combined in amounts)
+            and not (starts_today and combined in amounts)
         )
     if stage == STAGE_STRIP_BASE:
         return bool(
@@ -941,30 +977,35 @@ def subscriptions_valid(message, text):
     amounts = price_amounts_micros(text)
     return bool(
         "Google AI Ultra" in text
-        and ("下次付款" in text or "Next payment" in text)
+        and (
+            "下次付款" in text
+            or "Next payment" in text
+            or "Thanh toán tiếp theo" in text
+            or "Lần thanh toán tiếp theo" in text
+        )
         and message.get("expectedUltraMicros") in amounts
         and message.get("expectedCombinedMicros") not in amounts
     )
 
 
 def print_checkout_instructions(message):
-    print("\n阶段：%s" % message["stage"])
+    print("\nGiai đoạn: %s" % message["stage"])
     for row in message["items"]:
-        print("  %s %s" % ("[保留]" if row["keep"] else "[新增/替换]", row["product"]))
+        print("  %s %s" % ("[Giữ lại]" if row["keep"] else "[Thêm/Thay thế]", row["product"]))
     if message["stage"] == STAGE_INITIAL:
-        print("第 1 步：核对 30GB 与 Gmail Add On 的今日应付、各自优惠和后续总价。")
+        print("Bước 1: Kiểm tra số tiền thanh toán hôm nay, ưu đãi riêng và tổng giá định kỳ của 30GB + Gmail Add On.")
     elif message["stage"] == STAGE_ADD_ULTRA:
-        print("第 2 步：核对保留 30GB、替换 Gmail Add On 为 Ultra，以及生效日期与后续总价。")
+        print("Bước 2: Kiểm tra giữ 30GB, thay thế Gmail Add On bằng Ultra, ngày hiệu lực và tổng giá định kỳ.")
     elif message["stage"] == STAGE_STRIP_BASE:
-        print("第 3 步：核对移除 30GB 后只保留 Ultra，以及今日合计、后续价格和生效日期。")
+        print("Bước 3: Kiểm tra gỡ 30GB và chỉ giữ Ultra, cùng tổng tiền hôm nay, giá định kỳ và ngày hiệu lực.")
     else:
-        raise StateError("未知确认阶段：%s" % message["stage"])
+        raise StateError("Giai đoạn xác nhận không hợp lệ: %s" % message["stage"])
 
 
 def listen_checkout(message, device, order_completed=None, timeout=60):
-    """并行监听订单与收银台，只核对页面，不点击订阅。"""
+    """Lắng nghe song song đơn hàng và màn hình thanh toán; chỉ đối chiếu trang, không tự bấm đăng ký."""
     print_checkout_instructions(message)
-    print("正在监听收银台和订单（脚本不会点击订阅）…", flush=True)
+    print("Đang theo dõi màn hình thanh toán và đơn hàng (script không tự bấm đăng ký)…", flush=True)
     deadline = time.monotonic() + max(0, timeout)
     next_notice = time.monotonic()
     next_order_check = time.monotonic()
@@ -982,39 +1023,52 @@ def listen_checkout(message, device, order_completed=None, timeout=60):
                 last_order_error = ""
             except Exception as exc:
                 if str(exc) != last_order_error:
-                    print("订单暂时读取失败，仍继续监听：%s" % exc, flush=True)
+                    print("Tạm thời chưa đọc được đơn hàng, vẫn tiếp tục theo dõi: %s" % exc, flush=True)
                     last_order_error = str(exc)
             if completed:
-                print("已检测到本阶段完成订单，无需再次点击，正在保存状态…", flush=True)
+                print("Đã phát hiện đơn hàng hoàn tất cho bước này, không cần bấm lại, đang lưu trạng thái…", flush=True)
                 return True
             next_order_check = now + 2
         if any(error in text for error in (
-            "您已经拥有此内容", "Duplicate purchase", "屡次停止运行", "我们无法更改您的订阅方案",
+            "Play country matches your country of residence",
+            "selected Play country",
+            "quốc gia Play đã chọn",
+            "quốc gia cư trú",
         )):
-            raise StateError("收银台返回错误，已停止；不要重复点击订阅")
+            raise StateError(
+                "Google Play từ chối giao dịch do quốc gia tài khoản Play không khớp với quốc gia cư trú/mạng hiện tại; "
+                "hãy kiểm tra lại cài đặt quốc gia Play và hồ sơ thanh toán"
+            )
+        if any(error in text for error in (
+            "您已经拥有此内容", "Duplicate purchase", "屡次停止运行", "我们无法更改您的订阅方案",
+            "Bạn đã sở hữu nội dung này", "không thể thay đổi gói thuê bao",
+            "keeps stopping", "tiếp tục dừng",
+            "Your purchase couldn't be completed", "Không thể hoàn tất giao dịch mua của bạn",
+        )):
+            raise StateError("Màn hình thanh toán báo lỗi, đã dừng; vui lòng không bấm đăng ký lại")
         if checkout_valid(message, text):
-            print("已核对收银台商品和金额。请手动点击「订阅」，脚本正在监听订单…", flush=True)
+            print("Đã đối chiếu đúng gói và số tiền trên màn hình thanh toán. Vui lòng bấm thủ công «Đăng ký», script đang theo dõi đơn hàng…", flush=True)
             return True
         if now >= next_notice:
-            print("等待预期收银台或完成订单；如果已订阅，请勿重复点击。", flush=True)
+            print("Đang chờ màn hình thanh toán dự kiến hoặc đơn hàng hoàn tất; nếu đã đăng ký, vui lòng không bấm lại.", flush=True)
             next_notice = now + 5
         time.sleep(0.5)
-    raise StateError("等待收银台或完成订单超时；请先检查订单状态，不要重复点击")
+    raise StateError("Hết thời gian chờ màn hình thanh toán hoặc đơn hàng hoàn tất; hãy kiểm tra trạng thái đơn hàng trước, không bấm lại")
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
-        description="Plan A：30GB+Gmail → 30GB+AI Ultra → AI Ultra（手动确认）"
+        description="Plan A: 30GB+Gmail → 30GB+AI Ultra → AI Ultra (xác nhận thủ công)"
     )
     parser.add_argument("--stage", default=STAGE_INSPECT,
                         choices=[STAGE_INSPECT, STAGE_INITIAL, STAGE_ADD_ULTRA, STAGE_STRIP_BASE, STAGE_AUTO])
-    parser.add_argument("--state", default=DEFAULT_STATE_PATH, help="本地订单状态 JSON")
-    parser.add_argument("--timeout", type=int, default=90, help="每个 Frida 事件的等待秒数")
-    parser.add_argument("--frida-port", type=int, default=27042, help="本机转发后的 Frida 端口")
+    parser.add_argument("--state", default=DEFAULT_STATE_PATH, help="Tệp JSON lưu trạng thái đơn hàng cục bộ")
+    parser.add_argument("--timeout", type=int, default=90, help="Thời gian chờ tối đa (giây) cho mỗi sự kiện Frida")
+    parser.add_argument("--frida-port", type=int, default=27042, help="Cổng Frida đã chuyển tiếp trên máy tính")
     parser.add_argument("--billing-module", default=DEFAULT_BILLING_MODULE,
-                        help="设备上的 Billing 9.1.0 模块路径")
+                        help="Đường dẫn mô-đun Billing 9.1.0 trên thiết bị")
     parser.add_argument("--billing-module-source", default=DEFAULT_BILLING_MODULE_SOURCE,
-                        help="本地 Billing 9.1.0 APK")
+                        help="Tệp APK Billing 9.1.0 cục bộ")
     return parser.parse_args(argv)
 
 
@@ -1037,7 +1091,7 @@ def main(argv=None):
             if args.stage == STAGE_INSPECT:
                 print("=== ProductDetails / Offers ===")
                 print_offers(bridge.query(products_for_query(STAGE_INSPECT)))
-                print("\n=== Purchases ===")
+                print("\n=== Gói đăng ký hiện có (Purchases) ===")
                 print_purchases(bridge.verify())
                 return 0
             controller = StageController(
@@ -1049,16 +1103,16 @@ def main(argv=None):
                 controller.run_auto()
             else:
                 controller.run(args.stage)
-            print("本阶段已回查并保存。状态文件：%s" % store.path.resolve())
+            print("Giai đoạn này đã được đối chiếu và lưu lại. Tệp trạng thái: %s" % store.path.resolve())
             return 0
     except UserAborted as exc:
-        print("已停止：%s" % exc)
+        print("Đã dừng: %s" % exc)
         return 2
     except (OfferSelectionError, StateError, RuntimeError) as exc:
-        print("错误：%s" % exc)
+        print("Lỗi: %s" % exc)
         return 1
     except KeyboardInterrupt:
-        print("用户中断。")
+        print("Người dùng đã ngắt thao tác.")
         return 130
 
 

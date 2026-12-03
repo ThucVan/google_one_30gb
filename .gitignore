@@ -9,6 +9,7 @@ __pycache__/
 
 # Local tools and IDE
 .runtime/
+platform-tools/
 .superpowers/
 .vscode/
 .idea/

@@ -1,208 +1,217 @@
-# Google One Plan A 助手
+# Công cụ hỗ trợ Google One Plan A
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![tests](https://github.com/Redmig110/google-one-plan-a/actions/workflows/tests.yml/badge.svg)](https://github.com/Redmig110/google-one-plan-a/actions/workflows/tests.yml)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-lightgrey.svg)]()
 
-一个**非官方**的 Google One 订阅流程辅助工具。通过 ADB 与 Frida 调用 Android Billing 9.1.0，提供收银台监听、订单回查、多账号状态管理和断线恢复，支持 Windows 与 macOS 控制端。
+Một công cụ **không chính thức** hỗ trợ quy trình đăng ký Google One. Thông qua ADB và Frida gọi Android Billing 9.1.0, công cụ cung cấp tính năng theo dõi màn hình thanh toán, đối chiếu đơn hàng, quản lý trạng thái nhiều tài khoản và tự động khôi phục khi mất kết nối, hỗ trợ máy điều khiển Windows và macOS.
 
-> **重要说明**
+> **Lưu ý quan trọng**
 >
-> - 本项目与 Google 无任何隶属或合作关系。
-> - 不提供破解权益、支付绕过、免费订阅或自动购买。
-> - 「订阅」始终由用户在设备上手动点击，实际商品、税费、价格和生效日期以 Play 收银台为准。
-> - `WITHOUT_PRORATION` 产生的当期 0 元通常是**延期收费，不是免费**；后续账单仍可能按完整价格收取。
-> - 仅在你拥有并获准操作的账号与设备上使用，并遵守当地规则及平台条款。
+> - Dự án này không liên kết hay hợp tác với Google dưới bất kỳ hình thức nào.
+> - Không cung cấp tính năng bẻ khóa quyền lợi, bỏ qua thanh toán, đăng ký miễn phí hay tự động mua hàng.
+> - Nút «Đăng ký» luôn do người dùng **tự bấm thủ công** trên thiết bị; gói thực tế, thuế, giá và ngày hiệu lực căn cứ theo màn hình thanh toán Google Play.
+> - Khoản 0 đồng trong kỳ hiện tại do `WITHOUT_PRORATION` tạo ra thường là **thu phí trả sau, không phải miễn phí**; các kỳ hóa đơn tiếp theo vẫn có thể bị thu đủ giá.
+> - Chỉ sử dụng trên tài khoản và thiết bị do bạn sở hữu hoặc được phép thao tác, đồng thời tuân thủ quy định địa phương và điều khoản nền tảng.
 
-## 功能
+## Tính năng
 
-| 功能 | 说明 |
+| Tính năng | Mô tả |
 | --- | --- |
-| 三阶段流程 | `30GB + Gmail Add On → 30GB + AI Ultra → AI Ultra` |
-| 收银台监听 | 自动识别商品、金额和生效日期，页面不符合预期时不引导点击 |
-| 订单并行监听 | 页面与订单库同时检测，提前完成订阅也能识别，避免重复点击 |
-| Billing 断线恢复 | 连接断开后自动重连，并继续处理排队查询 |
-| 多账号状态 | 按邮箱自动匹配独立 JSON 状态文件，新账号自动分配数字别名 |
-| 常驻菜单 | 完成、失败或中断后自动返回，无需反复启动 |
-| 换号监听 | 等待选择时检测账号变化，执行命令前再次强制确认 |
-| 防误恢复 | 本地漏记但订单已完成时只补状态，不重新拉起收银台 |
-| 跨平台 | Windows Bat、macOS `.command`，支持 USB 或网络 ADB |
-| 绑卡辅助（实验性） | 仅辅助填写卡号、有效期和 CVV，不保存、不提交、不处理银行验证 |
+| Quy trình 3 bước | `30GB + Gmail Add On → 30GB + AI Ultra → AI Ultra` |
+| Theo dõi màn hình thanh toán | Tự động nhận diện gói, số tiền và ngày hiệu lực; không hướng dẫn bấm khi trang không đúng kỳ vọng |
+| Theo dõi song song đơn hàng | Kiểm tra đồng thời màn hình và cơ sở dữ liệu đơn hàng; nhận diện được cả khi đã hoàn tất sớm để tránh bấm trùng |
+| Tự động khôi phục Billing | Tự động kết nối lại khi dịch vụ Billing ngắt kết nối và tiếp tục xử lý hàng đợi |
+| Quản lý nhiều tài khoản | Tự động khớp tệp trạng thái JSON riêng theo email; tài khoản mới được tự động cấp bí danh số |
+| Menu thường trực | Tự động quay lại menu sau khi hoàn tất, lỗi hoặc bị ngắt, không cần mở lại nhiều lần |
+| Theo dõi đổi tài khoản | Tự phát hiện đổi tài khoản khi đang chờ chọn, và xác nhận lại bắt buộc trước khi chạy lệnh |
+| Chống mở lặp khi khôi phục | Nếu máy cục bộ chưa kịp ghi nhưng đơn đã xong trên Play thì chỉ bổ sung trạng thái, không mở lại thanh toán |
+| Tự động cài môi trường | Trên Windows, tự kiểm tra và cài Frida 16.5.9 + tải Android platform-tools (ADB) khi thiếu môi trường |
+| Đa nền tảng | Hỗ trợ Windows `.bat`, macOS `.command`, kết nối ADB qua USB hoặc mạng |
+| Hỗ trợ điền thẻ (thử nghiệm) | Chỉ hỗ trợ điền số thẻ, ngày hết hạn và CVV; không lưu, không bấm gửi, không xử lý xác minh ngân hàng |
 
-## 工作流程
+## Quy trình hoạt động
 
 ```text
-启动并连接设备
+Khởi chạy và kết nối thiết bị
   ↓
-识别当前 Google 账号、匹配本地状态
+Nhận diện tài khoản Google hiện tại, khớp trạng thái cục bộ
   ↓
-查询 ProductDetails / Offers
+Truy vấn ProductDetails / Offers
   ↓
-拉起 Play 收银台
+Mở màn hình thanh toán Google Play
   ↓
-同时监听：收银台页面 + 当前账号订单库
-  ├─ 已有完成订单 → 直接保存状态，禁止重复点击
-  └─ 页面核对通过 → 提示用户手动点击「订阅」
+Theo dõi song song: màn hình thanh toán + cơ sở dữ liệu đơn hàng của tài khoản hiện tại
+  ├─ Đã có đơn hoàn tất → Lưu trạng thái ngay, không cho bấm lặp
+  └─ Trang khớp kỳ vọng → Nhắc người dùng bấm thủ công «Đăng ký»
   ↓
-订单入库、保存 purchaseToken 与阶段
+Đơn hàng được ghi nhận, lưu purchaseToken và giai đoạn
   ↓
-继续下一阶段或返回常驻菜单
+Tiếp tục bước tiếp theo hoặc quay lại menu thường trực
 ```
 
-### 三个阶段
+### Ba giai đoạn
 
-| 阶段 | 商品变化 | 说明 |
+| Giai đoạn | Thay đổi gói | Mô tả |
 | --- | --- | --- |
-| `initial` | 新增 `g1.30gb + g1.workspace_addon` | 第一阶段订阅 |
-| `add-ultra` | 保留 30GB，将 Gmail Add On 替换为 `g1.ai.pro` | 使用 item 级替换参数 |
-| `strip-base` | 移除 30GB，只保留 Ultra | Ultra 自身 `KEEP_EXISTING`，不设置 offerToken，也不设置全局替换模式 |
+| `initial` | Thêm mới `g1.30gb + g1.workspace_addon` | Đăng ký bước 1 |
+| `add-ultra` | Giữ 30GB, thay Gmail Add On bằng `g1.ai.pro` | Dùng tham số thay thế cấp item |
+| `strip-base` | Gỡ 30GB, chỉ giữ lại Ultra | Ultra dùng `KEEP_EXISTING`, không đặt offerToken và không đặt chế độ thay thế toàn cục |
 
-第三步可能是延期生效：当前周期仍显示 `30GB + Ultra`，但下次付款只包含 Ultra。请以 Play 订阅页的实际账单为准。
+Bước 3 có thể áp dụng trì hoãn: chu kỳ hiện tại vẫn hiển thị `30GB + Ultra`, nhưng lần thanh toán tiếp theo chỉ còn Ultra. Vui lòng đối chiếu hóa đơn thực tế trên trang Gói thuê bao của Google Play.
 
-## 环境要求
+## Yêu cầu môi trường
 
-### 控制端
+### Máy điều khiển
 
-- Windows 或 macOS
-- Python 3.9+，建议 Python 3.10–3.12
-- Android Platform Tools（ADB）
-- 首次安装依赖与下载 frida-server 时需要联网
+- Windows hoặc macOS
+- Python 3.9+ (khuyên dùng Python 3.10–3.12)
+- Android Platform Tools (ADB) — trên Windows có thể tự động tải qua `setup-environment.bat` hoặc khi chạy `PlanA_30GB_Gmail_to_Ultra.bat`
+- Cần kết nối mạng ở lần đầu để cài thư viện và tải `frida-server`
 
-### Android 设备
+### Thiết bị Android
 
-- 已 root 的 Android 手机或模拟器
-- 已开启 ADB 调试
-- 已安装 Google Play 与 Google One
-- 已登录目标 Google 账号并配置付款方式
-- 开始 `initial` 前，账号不应已有目标组合订阅
+- Điện thoại hoặc giả lập Android (ví dụ MuMu Player 12) đã bật quyền root
+- Đã bật gỡ lỗi ADB
+- Đã cài đặt Google Play và Google One
+- Đã đăng nhập tài khoản Google mục tiêu và thiết lập phương thức thanh toán
+- Trước khi bắt đầu `initial`, tài khoản không nên đang có sẵn tổ hợp gói mục tiêu
 
-## 快速开始
+## Bắt đầu nhanh
 
-### 获取源码
+### Lấy mã nguồn
 
 ```bash
 git clone https://github.com/Redmig110/google-one-plan-a.git
 cd google-one-plan-a
 ```
 
-也可以下载仓库 ZIP 后解压使用。
+Hoặc tải tệp ZIP của kho lưu trữ rồi giải nén để sử dụng.
 
 ### Windows
 
-1. 安装 Python、ADB 和项目依赖：
-
-   ```bat
-   python -m pip install -r requirements.txt
-   ```
-
-2. 确认设备连接：
-
-   ```bat
-   adb devices
-   ```
-
-3. 双击：
+1. Cài đặt Python 3.10–3.12 (nhớ tích chọn **"Add Python to PATH"**).
+2. Nhấp đúp để chạy:
 
    ```text
    PlanA_30GB_Gmail_to_Ultra.bat
    ```
 
+   - Nếu máy **thiếu Frida hoặc ADB**, tệp `.bat` sẽ **tự động gọi `setup_env.py`** để cài đặt Frida 16.5.9 và tải Android `platform-tools` (ADB) chính thức từ Google.
+   - Bạn cũng có thể chạy riêng `setup-environment.bat` bất cứ lúc nào để cài đặt hoặc tự kiểm tra môi trường và kết nối giả lập MuMu.
+
+3. Nếu muốn cài thủ công bằng dòng lệnh:
+
+   ```bat
+   python setup_env.py
+   ```
+
+   hoặc:
+
+   ```bat
+   python -m pip install -r requirements.txt
+   adb devices
+   ```
+
 ### macOS
 
-Apple Silicon 与 Intel Mac 均可。首次运行会自动创建 `.venv` 并安装依赖：
+Hỗ trợ cả Apple Silicon và Intel Mac. Lần chạy đầu tiên sẽ tự tạo `.venv` và cài đặt thư viện phụ thuộc:
 
 ```bash
 chmod +x PlanA_mac.command
 ./PlanA_mac.command
 ```
 
-详细安装、Homebrew 和 ADB 配置见 [README_MAC.md](README_MAC.md)。
+Xem hướng dẫn chi tiết về Homebrew và cấu hình ADB tại [README_MAC.md](README_MAC.md).
 
-### 自定义 ADB 路径
+### Tùy chỉnh đường dẫn ADB
 
 ```bash
-# macOS / Linux 控制端
-export ADB_PATH="/完整路径/adb"
+# Máy điều khiển macOS / Linux
+export ADB_PATH="/duong-dan-day-du/adb"
 ```
 
 ```bat
 :: Windows
-set ADB_PATH=C:\完整路径\adb.exe
+set ADB_PATH=C:\duong-dan-day-du\adb.exe
 ```
 
-## 菜单
+## Menu
 
-| 选项 | 作用 |
+| Tùy chọn | Chức năng |
 | --- | --- |
-| `1` | 只读查看 Offers 和当前订阅 |
-| `2` | 执行完整三阶段，自动跳过已完成阶段 |
-| `3` | 从第 1 步继续 |
-| `4` | 从第 2 步继续 |
-| `5` | 从第 3 步继续 |
-| `6` | 实验性绑卡辅助填写，不保存、不提交 |
-| `0` | 退出常驻菜单 |
+| `1` | Xem Offer và gói đăng ký hiện tại (chỉ đọc) |
+| `2` | Chạy trọn bộ 3 bước, tự động bỏ qua các bước đã hoàn thành |
+| `3` | Tiếp tục từ bước 1 |
+| `4` | Tiếp tục từ bước 2 |
+| `5` | Tiếp tục từ bước 3 |
+| `6` | Hỗ trợ điền thẻ (thử nghiệm), không lưu và không tự bấm gửi |
+| `0` | Thoát menu thường trực |
 
-所有订阅阶段均**不需要在终端输入 `y`**。你只需要在脚本明确提示后，手动点击设备上的「订阅」。
+Tất cả các bước đăng ký **không yêu cầu gõ `y` trong terminal**. Bạn chỉ cần bấm thủ công nút «Đăng ký» trên thiết bị sau khi script thông báo đã đối chiếu xong.
 
-## 账号与隐私
+## Tài khoản và quyền riêng tư
 
-- 菜单显示“别名 → 邮箱 → 完成阶段”，无需记住数字别名。
-- 等待选择时每 2 秒检测一次换号，执行命令前再确认一次。
-- 订单状态保存在本机 `multiline-ultra-report/`。
-- 该目录包含邮箱、purchaseToken 和订单缓存，已在 `.gitignore` 中排除，**不要分享或提交**。
-- 绑卡输入在终端隐藏，不写入项目文件；最终保存与银行验证始终由用户完成。
-- 不提供批量存卡、自动提交卡片或验证绕过。
+- Menu hiển thị “Bí danh → Email → Bước đã hoàn thành”, không cần nhớ bí danh số.
+- Khi chờ chọn, script kiểm tra đổi tài khoản mỗi 2 giây và xác nhận lại lần nữa trước khi thực thi.
+- Trạng thái đơn hàng được lưu cục bộ trong `multiline-ultra-report/`.
+- Thư mục này chứa email, `purchaseToken` và bộ nhớ đệm đơn hàng, đã được loại trừ trong `.gitignore`; **không chia sẻ hoặc commit**.
+- Dữ liệu thẻ nhập trên terminal được ẩn hoàn toàn, không ghi vào tệp dự án; bước lưu thẻ và xác minh ngân hàng luôn do người dùng tự thực hiện.
+- Không hỗ trợ lưu thẻ hàng loạt, tự động bấm gửi thẻ hay vượt qua xác minh.
 
-## 故障排查
+## Khắc phục sự cố
 
-| 现象 | 处理方式 |
+| Hiện tượng | Cách xử lý |
 | --- | --- |
-| Play 启动即崩溃 | 旧版 Frida preload 可能污染 zygote。当前版本使用 `-P --disable-preload`，停止残留 frida-server 后再启动 Play，不要先清 Play 数据 |
-| 第 2 步一直查询 Offers | 当前版本会在 Billing 断开后自动重连；请更新到最新代码 |
-| 已订阅但仍等待页面 | 页面与订单库现已并行监听；已入库订单会直接补记，不要重复点击 |
-| 换号后仍显示旧邮箱 | 当前版本会在后台刷新，并在执行前再次确认账号 |
-| 找不到 ADB | 安装 Platform Tools，或设置 `ADB_PATH` |
-| 无法读取订单库 | 检查 root、当前 Google 账号和 Play 缓存；不要复制其他账号的 token |
+| Google Play văng ngay khi mở | Bản Frida preload cũ có thể làm hỏng zygote. Phiên bản hiện tại dùng `-P --disable-preload`; dừng `frida-server` tồn đọng rồi mở lại Play, không nên xóa dữ liệu Play trước |
+| Bước 2 cứ truy vấn Offers mãi | Phiên bản hiện tại tự kết nối lại khi Billing ngắt; hãy cập nhật mã nguồn mới nhất |
+| Đã đăng ký nhưng vẫn chờ trang | Script đã theo dõi song song màn hình và cơ sở dữ liệu đơn hàng; đơn đã ghi nhận sẽ tự bổ sung trạng thái, không bấm lặp |
+| Đổi tài khoản vẫn hiện email cũ | Phiên bản hiện tại tự làm mới ở nền và xác nhận lại tài khoản trước khi chạy |
+| Không tìm thấy ADB | Chạy `setup-environment.bat` trên Windows, hoặc cài Platform Tools / đặt `ADB_PATH` |
+| Không đọc được cơ sở dữ liệu đơn hàng | Kiểm tra quyền root, tài khoản Google hiện tại và bộ nhớ đệm Play; không sao chép token của tài khoản khác |
+| Báo *Your purchase couldn't be completed / Play country matches your country of residence* | Lỗi kiểm tra quốc gia từ phía Google Play. Hãy kiểm tra cài đặt **Quốc gia và hồ sơ** trong Google Play / `pay.google.com` khớp với quốc gia cư trú và mạng hiện tại. Nếu bạn cấu hình proxy trên Android và không muốn script tự xóa proxy, đặt `set PLAN_A_KEEP_NETWORK=1` (Windows) hoặc `export PLAN_A_KEEP_NETWORK=1` (macOS) trước khi chạy |
 
-## 开发与测试
+## Phát triển và kiểm thử
 
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-python -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py
+python -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py setup_env.py
 bash -n PlanA_mac.command
 python -m zipfile -t modules/module_910.apk
 ```
 
-测试不连接真实设备，不发起购买，也不使用真实卡片或账号。GitHub Actions 会在 Ubuntu、Windows 和 macOS 上运行离线测试。
+Bộ kiểm thử không kết nối thiết bị thật, không phát sinh giao dịch mua và không dùng thẻ hay tài khoản thật. GitHub Actions chạy kiểm thử ngoại tuyến trên Ubuntu, Windows và macOS.
 
-## 项目结构
+## Cấu trúc dự án
 
 ```text
 .
-├── multiline_ultra.py          # Billing 流程、监听、订单与状态管理
-├── plan_a_device.py           # ADB、root、Frida 与 Android UI
-├── plan_a_menu.py             # 常驻菜单、账号匹配与换号监听
-├── card_fill.py               # 实验性绑卡辅助，不保存、不提交
-├── PlanA_30GB_Gmail_to_Ultra.bat
-├── PlanA_mac.command
-├── modules/module_910.apk      # Android Billing 9.1.0 模块
-├── tests/                     # 离线单元测试
-├── README_MAC.md              # macOS 详细说明
-└── LICENSE                    # MIT
+├── multiline_ultra.py             # Quy trình Billing, theo dõi thanh toán, đơn hàng và quản lý trạng thái
+├── plan_a_device.py               # ADB, root, Frida và giao diện Android
+├── plan_a_menu.py                 # Menu thường trực, khớp tài khoản và theo dõi đổi tài khoản
+├── card_fill.py                   # Hỗ trợ điền thẻ thử nghiệm, không lưu, không tự bấm gửi
+├── setup_env.py                   # Script tự động kiểm tra và cài đặt môi trường (Python, Frida, ADB)
+├── PlanA_30GB_Gmail_to_Ultra.bat  # Trình khởi chạy Windows (tự gọi setup_env.py nếu thiếu môi trường)
+├── setup-environment.bat          # Trình cài đặt môi trường một chạm cho Windows
+├── PlanA_mac.command              # Trình khởi chạy macOS
+├── modules/module_910.apk         # Mô-đun Android Billing 9.1.0
+├── tests/                         # Kiểm thử đơn vị ngoại tuyến
+├── README_MAC.md                  # Hướng dẫn chi tiết cho macOS
+└── LICENSE                        # MIT
 ```
 
-## 贡献
+## Đóng góp
 
-欢迎提交聚焦以下方向的 Issue 或 Pull Request：
+Hoan nghênh các Issue hoặc Pull Request tập trung vào:
 
-- 提升页面与订单识别稳定性
-- 改善多账号恢复与错误诊断
-- 完善 Windows / macOS 文档与离线测试
+- Cải thiện độ ổn định nhận diện màn hình thanh toán và đơn hàng
+- Cải thiện khôi phục đa tài khoản và chẩn đoán lỗi
+- Hoàn thiện tài liệu Windows / macOS và kiểm thử ngoại tuyến
 
-请不要提交真实账号、订单库、购买令牌、卡片信息或其他个人数据。
+Vui lòng không gửi tài khoản thật, cơ sở dữ liệu đơn hàng, mã mua hàng (`purchaseToken`), thông tin thẻ hoặc dữ liệu cá nhân khác.
 
-## License
+## Giấy phép (License)
 
-基于 [MIT License](LICENSE) 开源。使用本项目产生的订阅、费用及账号操作由使用者自行负责。
+Phát hành mã nguồn mở theo giấy phép [MIT License](LICENSE). Người dùng tự chịu trách nhiệm đối với các gói đăng ký, chi phí và thao tác tài khoản phát sinh khi sử dụng dự án này.

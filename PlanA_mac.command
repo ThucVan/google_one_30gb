@@ -7,18 +7,18 @@ export PYTHONUTF8=1
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
-    echo "未找到 Python 3。请先安装 Python 3.9+，或设置 PYTHON_BIN。"
+    echo "Không tìm thấy Python 3. Vui lòng cài Python 3.9+ hoặc đặt biến PYTHON_BIN."
     exit 1
 fi
 
 if [ ! -x ".venv/bin/python" ]; then
-    echo "首次运行：创建 Mac 虚拟环境…"
+    echo "Lần chạy đầu tiên: đang tạo môi trường ảo (.venv) cho macOS…"
     "$PYTHON_BIN" -m venv .venv
 fi
 
 PYTHON=".venv/bin/python"
 if ! "$PYTHON" -c "import frida" >/dev/null 2>&1; then
-    echo "首次运行：安装 Python 依赖…"
+    echo "Lần chạy đầu tiên: đang cài đặt các thư viện Python phụ thuộc…"
     "$PYTHON" -m pip install --upgrade pip
     "$PYTHON" -m pip install -r requirements.txt
 fi

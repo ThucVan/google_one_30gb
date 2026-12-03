@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Compile sources
-        run: python -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py
+        run: python -m py_compile multiline_ultra.py plan_a_device.py plan_a_menu.py card_fill.py setup_env.py
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
       - name: Check macOS launcher syntax

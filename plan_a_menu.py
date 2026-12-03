@@ -1,4 +1,4 @@
-"""Plan A 中文多账号常驻菜单，由 ASCII 批处理启动器调用。"""
+"""Menu thường trực tiếng Việt quản lý nhiều tài khoản Plan A, được gọi bởi trình khởi chạy .bat / .command."""
 
 import json
 import os
@@ -19,14 +19,14 @@ STAGES = {
     "6": "card-fill",
 }
 STAGE_LABELS = {
-    "initial": "第 1 步已完成",
-    "add-ultra": "第 2 步已完成",
-    "strip-base": "第 3 步已完成",
+    "initial": "Đã xong bước 1",
+    "add-ultra": "Đã xong bước 2",
+    "strip-base": "Đã xong bước 3",
 }
 
 
 def load_state_index(report_dir):
-    """读取别名、邮箱和阶段；损坏或尚未绑定账号的文件不参与自动匹配。"""
+    """Đọc bí danh, email và giai đoạn; tệp bị hỏng hoặc chưa gắn tài khoản sẽ không tham gia ghép tự động."""
     records = []
     for path in Path(report_dir).glob("*.json"):
         try:
@@ -46,7 +46,7 @@ def load_state_index(report_dir):
 
 
 def resolve_alias(records, current_account):
-    """匹配当前邮箱；同邮箱多份存档取最近更新，新邮箱分配下一个数字别名。"""
+    """Khớp email hiện tại; nếu có nhiều bản lưu của cùng email thì chọn bản cập nhật gần nhất, email mới cấp bí danh số tiếp theo."""
     matches = [
         row for row in records
         if row["account"].lower() == current_account.lower()
@@ -59,7 +59,7 @@ def resolve_alias(records, current_account):
 
 
 def detect_current_account(quiet=False):
-    """只读 ADB 账号信息；失败时回退到手动别名，不影响菜单使用。"""
+    """Chỉ đọc thông tin tài khoản qua ADB; khi thất bại sẽ chuyển sang nhập bí danh thủ công, không làm gián đoạn menu."""
     try:
         import plan_a_device as device
         device.ADB = device.find_adb()
@@ -67,27 +67,27 @@ def detect_current_account(quiet=False):
         return device.current_google_account()
     except (Exception, SystemExit) as exc:
         if not quiet:
-            print("无法自动读取当前 Google 账号：%s" % exc)
+            print("Không thể tự động đọc tài khoản Google hiện tại: %s" % exc)
         return ""
 
 
 def print_saved_accounts(records):
     if not records:
         return
-    print("已保存的账号：")
+    print("Các tài khoản đã lưu:")
     ordered = sorted(
         records,
         key=lambda row: (0, int(row["alias"])) if row["alias"].isdigit()
         else (1, row["alias"]),
     )
     for row in ordered:
-        stage = STAGE_LABELS.get(row["last_stage"], row["last_stage"] or "尚未完成阶段")
-        print("  别名 %-12s %s | %s" % (row["alias"], row["account"], stage))
+        stage = STAGE_LABELS.get(row["last_stage"], row["last_stage"] or "Chưa hoàn thành bước nào")
+        print("  Bí danh %-10s %s | %s" % (row["alias"], row["account"], stage))
     print()
 
 
 def watch_account_changes(base, initial_account, stop_event):
-    """菜单等待输入时轮询换号，只提示；执行前还会再做一次强制确认。"""
+    """Theo dõi đổi tài khoản trong lúc chờ chọn menu (chỉ thông báo); trước khi chạy sẽ xác nhận bắt buộc lại một lần nữa."""
     last_account = initial_account
     while not stop_event.wait(2):
         current = detect_current_account(quiet=True)
@@ -96,11 +96,11 @@ def watch_account_changes(base, initial_account, stop_event):
         records = load_state_index(base / "multiline-ultra-report")
         alias, matched, _ = resolve_alias(records, current)
         stage = (
-            STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "尚未完成阶段")
-            if matched else "新账号"
+            STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "Chưa hoàn thành bước nào")
+            if matched else "Tài khoản mới"
         )
         print(
-            "\n检测到换号：%s | 自动匹配别名 %s（%s）\n请选择 [0-6]：" % (
+            "\nPhát hiện đổi tài khoản: %s | Tự động khớp bí danh %s (%s)\nVui lòng chọn [0-6]: " % (
                 current, alias, stage,
             ),
             flush=True,
@@ -111,37 +111,37 @@ def watch_account_changes(base, initial_account, stop_event):
 def print_menu():
     print("\n" + "=" * 60)
     print("  30GB + Gmail → 30GB + AI Ultra → AI Ultra")
-    print("  常驻菜单：操作结束自动返回，订阅始终由你手动点击")
+    print("  Menu thường trực: xong tự quay lại, bạn luôn bấm «Đăng ký» thủ công")
     print("=" * 60)
-    print("\n  1. 查看 Offer 和当前订阅（只读）")
-    print("  2. 执行完整三阶段")
-    print("  3. 从第 1 步继续")
-    print("  4. 从第 2 步继续")
-    print("  5. 从第 3 步继续")
-    print("  6. 绑卡辅助填写（不保存、不提交）")
-    print("  0. 退出\n")
+    print("\n  1. Xem Offer và gói đăng ký hiện tại (chỉ đọc)")
+    print("  2. Chạy trọn bộ 3 bước")
+    print("  3. Tiếp tục từ bước 1")
+    print("  4. Tiếp tục từ bước 2")
+    print("  5. Tiếp tục từ bước 3")
+    print("  6. Hỗ trợ điền thẻ (không lưu, không tự bấm gửi)")
+    print("  0. Thoát\n")
 
 
 def menu_iteration(base):
-    """执行一轮菜单；返回 0 表示退出，返回 None 表示继续常驻。"""
+    """Chạy một vòng menu; trả về 0 để thoát, trả về None để tiếp tục thường trực."""
     print_menu()
     records = load_state_index(base / "multiline-ultra-report")
     print_saved_accounts(records)
     current_account = detect_current_account()
     if current_account:
         alias, matched, match_count = resolve_alias(records, current_account)
-        print("当前 Google 账号：%s" % current_account)
+        print("Tài khoản Google hiện tại: %s" % current_account)
         if matched:
-            stage = STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "尚未完成阶段")
-            print("自动匹配别名：%s（%s）" % (alias, stage))
+            stage = STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "Chưa hoàn thành bước nào")
+            print("Tự động khớp bí danh: %s (%s)" % (alias, stage))
             if match_count > 1:
-                print("该邮箱有多个别名，已选择最近更新的存档。")
+                print("Email này có nhiều bí danh, đã chọn bản lưu cập nhật gần nhất.")
         else:
-            print("这是新账号，已自动分配别名：%s" % alias)
+            print("Đây là tài khoản mới, đã tự động cấp bí danh: %s" % alias)
     else:
-        alias = input("请输入账号别名（字母/数字/_/-）：").strip()
+        alias = input("Nhập bí danh tài khoản (chữ cái/số/_/-): ").strip()
         if not re.fullmatch(r"[A-Za-z0-9_-]+", alias):
-            print("别名无效，只能使用字母、数字、下划线和短横线，且不能为空。")
+            print("Bí danh không hợp lệ; chỉ được dùng chữ cái, số, dấu gạch dưới (_) và gạch ngang (-), không để trống.")
             return None
 
     stop_event = threading.Event()
@@ -154,16 +154,16 @@ def menu_iteration(base):
         )
         watcher.start()
     try:
-        choice = input("请选择 [0-6]：").strip()
+        choice = input("Vui lòng chọn [0-6]: ").strip()
     finally:
         stop_event.set()
         if watcher:
             watcher.join(timeout=3)
     if choice == "0":
-        print("已退出常驻菜单。")
+        print("Đã thoát menu thường trực.")
         return 0
     if choice not in STAGES:
-        print("无效选择，请输入 0-6。")
+        print("Lựa chọn không hợp lệ, vui lòng nhập từ 0 đến 6.")
         return None
 
     latest_account = detect_current_account()
@@ -171,16 +171,16 @@ def menu_iteration(base):
         records = load_state_index(base / "multiline-ultra-report")
         alias, matched, _ = resolve_alias(records, latest_account)
         stage = (
-            STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "尚未完成阶段")
-            if matched else "新账号"
+            STAGE_LABELS.get(matched["last_stage"], matched["last_stage"] or "Chưa hoàn thành bước nào")
+            if matched else "Tài khoản mới"
         )
-        print("执行前确认：%s | 别名 %s（%s）" % (latest_account, alias, stage))
+        print("Xác nhận trước khi chạy: %s | Bí danh %s (%s)" % (latest_account, alias, stage))
 
     if STAGES[choice] == "card-fill":
         command = [sys.executable, str(base / "card_fill.py")]
     else:
         state = Path("multiline-ultra-report") / (alias + ".json")
-        print("状态文件：%s" % state)
+        print("Tệp trạng thái: %s" % state)
         command = [
             sys.executable,
             str(base / "multiline_ultra.py"),
@@ -190,12 +190,12 @@ def menu_iteration(base):
     try:
         result = subprocess.call(command, cwd=str(base))
     except KeyboardInterrupt:
-        print("\n当前操作已中断，自动返回主菜单。", flush=True)
+        print("\nThao tác hiện tại đã bị ngắt, tự động quay lại menu chính.", flush=True)
         return None
     print(
-        "本次操作已完成，自动返回主菜单。"
+        "Thao tác lần này đã hoàn tất, tự động quay lại menu chính."
         if result == 0 else
-        "本次操作已结束（代码 %s），自动返回主菜单，可检查后重试。" % result,
+        "Thao tác lần này đã kết thúc (mã %s), tự động quay lại menu chính để kiểm tra và thử lại." % result,
         flush=True,
     )
     return None
@@ -204,7 +204,7 @@ def menu_iteration(base):
 def main():
     configure_console()
     if os.name == "nt":
-        os.system("title Plan A 多账号下单")
+        os.system("title Plan A - Quản lý nhiều tài khoản")
     base = Path(__file__).resolve().parent
     try:
         while True:
@@ -212,7 +212,7 @@ def main():
             if result is not None:
                 return result
     except (EOFError, KeyboardInterrupt):
-        print("\n已退出常驻菜单。")
+        print("\nĐã thoát menu thường trực.")
         return 130
 
 
